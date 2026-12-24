@@ -21,7 +21,7 @@ function BracketMatchCard({ match, label, isFinal }) {
     }}>
       {label && (
         <div style={{
-          fontFamily: "'Outfit'", fontSize: "10px", fontWeight: 700,
+          fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700,
           color: isFinal ? C.orange : C.orange,
           letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "10px",
         }}>{label}</div>
@@ -49,7 +49,7 @@ function BracketMatchCard({ match, label, isFinal }) {
                   {displayName(player)}
                 </span>
                 {isWinner && (
-                  <span style={{ fontFamily: "'DM Sans'", fontSize: "11px", color: C.orange, marginLeft: "8px", whiteSpace: "nowrap" }}>
+                  <span style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: C.orange, marginLeft: "8px", whiteSpace: "nowrap" }}>
                     W
                   </span>
                 )}
@@ -62,7 +62,7 @@ function BracketMatchCard({ match, label, isFinal }) {
         <div style={{
           marginTop: "8px", paddingTop: "8px",
           borderTop: `1px solid ${isFinal ? `${C.cream}20` : `${C.green}15`}`,
-          fontFamily: "'DM Sans'", fontSize: "11px",
+          fontFamily: "'DM Sans'", fontSize: "12px",
           color: isFinal ? `${C.cream}60` : C.silver,
         }}>
           {match.isTie ? "Halved" : `${displayName(match.winner)} wins`}
@@ -83,7 +83,7 @@ function BracketConnector() {
 function RoundLabel({ children }) {
   return (
     <div style={{
-      fontFamily: "'Outfit'", fontSize: "11px", fontWeight: 700,
+      fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700,
       letterSpacing: "0.12em", textTransform: "uppercase",
       color: C.orange, marginBottom: "12px",
     }}>{children}</div>
@@ -132,9 +132,9 @@ function RegionCard({ regionKey, standings, matches }) {
                 </td>
                 <td style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: isQ ? 700 : 500, color: C.green, padding: "8px 12px 8px 8px" }}>
                   {displayName(s.name)}
-                  {isQ && <span style={{ marginLeft: "6px", fontFamily: "'Outfit'", fontSize: "10px", fontWeight: 700, color: C.orange, background: `${C.orange}18`, padding: "1px 5px", borderRadius: "3px" }}>Q</span>}
+                  {isQ && <span style={{ marginLeft: "6px", fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700, color: C.orange, background: `${C.orange}18`, padding: "1px 5px", borderRadius: "3px" }}>Q</span>}
                   {s.totalPlayed > s.played && (
-                    <span style={{ marginLeft: "6px", fontFamily: "'DM Sans'", fontSize: "10px", color: C.silver }}>
+                    <span style={{ marginLeft: "6px", fontFamily: "'DM Sans'", fontSize: "12px", color: C.silver }}>
                       (best {s.played} of {s.totalPlayed})
                     </span>
                   )}
@@ -190,7 +190,7 @@ function Nav({ menuOpen, setMenuOpen }) {
           </span>
         </Link>
         <div className="ep-nav-links">
-          {[["Events", "/#events"], ["About", "/#about"], ["Join", "/#join"]].map(([label, href]) => (
+          {[["Events", "/#schedule"], ["About", "/#about"], ["Join", "/#join"], ["Contact", "/#contact"]].map(([label, href]) => (
             <a key={label} href={href} style={{
               fontFamily: "'DM Sans'", fontSize: "14px", color: C.silver,
               textDecoration: "none", fontWeight: 500,
@@ -201,7 +201,7 @@ function Nav({ menuOpen, setMenuOpen }) {
             fontWeight: 700, borderBottom: `2px solid ${C.orange}`, paddingBottom: "1px",
           }}>Match Play</span>
         </div>
-        <button className="ep-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Toggle menu">
+        <button className="ep-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Toggle menu" aria-expanded={menuOpen}>
           <span className="ep-hamburger-line" style={{ background: C.green }} />
           <span className="ep-hamburger-line" style={{ background: C.green }} />
           <span className="ep-hamburger-line" style={{ background: C.green }} />
@@ -211,9 +211,9 @@ function Nav({ menuOpen, setMenuOpen }) {
         <div style={{
           borderTop: `1px solid ${C.sand}`, padding: "16px 32px",
           display: "flex", flexDirection: "column", gap: "18px",
-          background: `${C.cream}f8`,
+          background: C.cream,
         }}>
-          {[["Events", "/#events"], ["About", "/#about"], ["Join", "/#join"]].map(([label, href]) => (
+          {[["Events", "/#schedule"], ["About", "/#about"], ["Join", "/#join"], ["Contact", "/#contact"]].map(([label, href]) => (
             <a key={label} href={href} onClick={() => setMenuOpen(false)} style={{
               fontFamily: "'DM Sans'", fontSize: "16px", color: C.silver,
               textDecoration: "none", fontWeight: 500,
@@ -238,16 +238,16 @@ function Footer() {
             ELECTRIC PHACTORY
           </div>
         </div>
-        <div style={{ fontFamily: "'Outfit'", fontSize: "11px", fontWeight: 500, color: C.orange, letterSpacing: "0.06em", marginBottom: "16px" }}>
-          EST. 2021 · PHILADELPHIA · A NO LAYING UP ROOST
+        <div style={{ fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 500, color: C.orange, letterSpacing: "0.06em", marginBottom: "16px" }}>
+          EST. 2021 · PHILADELPHIA · DELAWARE · SOUTH JERSEY
         </div>
         <div style={{ display: "flex", gap: "24px", marginBottom: "20px", flexWrap: "wrap" }}>
           <Link to="/" style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.orange, textDecoration: "none" }}>Home</Link>
-          <a href="/#events" style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.orange, textDecoration: "none" }}>Schedule</a>
+          <a href="/#schedule" style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.orange, textDecoration: "none" }}>Schedule</a>
           <a href="/#join" style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.orange, textDecoration: "none" }}>Join</a>
         </div>
         <div style={{ borderTop: `1px solid ${C.cream}10`, paddingTop: "14px" }}>
-          <span style={{ fontFamily: "'DM Sans'", fontSize: "11px", color: `${C.cream}35` }}>
+          <span style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: `${C.cream}90` }}>
             © 2026 Electric Phactory · Entry fees split between the champion's prize and a charity of their choosing
           </span>
         </div>
@@ -312,7 +312,7 @@ export default function MatchPlayPage() {
               { label: "Handicap", value: "80%" },
             ].map(({ label, value }) => (
               <div key={label}>
-                <div style={{ fontFamily: "'Outfit'", fontSize: "11px", fontWeight: 600, letterSpacing: "0.08em", color: `${C.cream}50`, textTransform: "uppercase" }}>{label}</div>
+                <div style={{ fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600, letterSpacing: "0.08em", color: `${C.cream}50`, textTransform: "uppercase" }}>{label}</div>
                 <div style={{ fontFamily: "'Outfit'", fontSize: "20px", fontWeight: 800, color: C.orange }}>{value}</div>
               </div>
             ))}
@@ -420,7 +420,7 @@ export default function MatchPlayPage() {
                       borderRadius: "10px", textAlign: "center",
                       border: `2px solid ${C.orange}`,
                     }}>
-                      <div style={{ fontFamily: "'Outfit'", fontSize: "11px", fontWeight: 700, color: C.orange, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "6px" }}>
+                      <div style={{ fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700, color: C.orange, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "6px" }}>
                         Tournament Champion
                       </div>
                       <div style={{ fontFamily: "'Outfit'", fontSize: "22px", fontWeight: 800, color: C.cream }}>
