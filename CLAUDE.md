@@ -1,3 +1,5 @@
+<!-- Verified 2026-12-24 against 61af5de. -->
+
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -5,7 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Branding
 
 See `electric-phactory-branding-guidelines.md` for the full spec. Key rules that affect code:
-- **Colors:** `C` palette defined at the top of each page component — Midnight Green `#004C54`, Phactory Orange `#D4691C`, Warm Cream `#F5F0E8`, Sand `#EDE6DA`, Deep Green `#002B30`. `silver` (`#5C5955`) is used for body/secondary text (darkened from spec `#B8B5AF` for readability). No additional colors.
+- **Colors:** `C` palette defined at the top of each page component — Midnight Green `#004C54`, Phactory Orange `#D4691C`, Warm Cream `#F5F0E8`, Sand `#EDE6DA`, Deep Green `#002B30`. `silver` (`#5C5955`) is used for body/secondary text (darkened from spec `#B8B5AF` for readability). No additional colors, except `orangeDk` (`#A8500F`): use it for button fills and small orange text on cream/sand, where plain orange fails AA contrast. Plain orange stays for large text and accents on green.
+- **Never mention "No Laying Up", "NLU", or the Refuge forum anywhere on the public site** (copy, meta tags, schema.org, FAQ). Explain what a Roost is in generic terms instead. `electric-phactory-branding-guidelines.md` is internal and still references them.
 - **Fonts:** Outfit (headings) + DM Sans (body). No third font, ever.
 - **Minimum text size: 12px.** Nothing rendered below this.
 - **Body text: 16px, line-height 1.75.** The `Body` component in `App.jsx` enforces this.
@@ -44,7 +47,7 @@ React + Vite SPA with React Router. Routes:
 
 **Layout pattern (landing page):** A `Container` component (`max-width: 1100px, margin: 0 auto`) wraps every `Section`'s content. The nav and footer have their own inline container divs.
 
-**Landing page data:** All event data, map coordinates, and static content are plain JS arrays/objects at the top of `App.jsx` — no API, no CMS.
+**Landing page data:** Event data lives in `src/events.js` (`SEASON`, event arrays, `NEXT_SCHEDULE_NOTE`). The schedule is date-aware: past events show as completed, and after Nov 1 a "next schedule coming" banner appears. To roll over to a new season, bump `SEASON` and replace the arrays. Map coordinates and other static content are plain JS at the top of `App.jsx` — no API, no CMS.
 
 **Survey architecture:**
 - `src/survey/slides.js` — all question definitions as a flat `SLIDES` array. Each slide has a `type`, `id`, and optional `show(answers)` function for conditional visibility. `SURVEY_ID` and `API` endpoint are exported constants.
