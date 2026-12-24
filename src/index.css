@@ -159,3 +159,85 @@ button:active {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Accessibility ───────────────────────────────────────────── */
+:focus-visible {
+  outline: 3px solid #D4691C;
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+  border-color: #D4691C !important;
+}
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  button, .ep-btn { transition: none; }
+  button:hover, .ep-btn:hover { transform: none; }
+}
+
+button:disabled { cursor: not-allowed; opacity: 0.6; transform: none; }
+
+/* ── Buttons (links styled as buttons — no <a><button> nesting) ── */
+.ep-btn {
+  display: inline-block;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  padding: 14px 28px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+.ep-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.ep-btn-primary { background: #A8500F; color: #F5F0E8; }
+.ep-btn-secondary { background: transparent; color: #004C54; border-color: #004C5470; }
+.ep-btn-light { background: transparent; color: #F5F0E8; border-color: #F5F0E880; }
+
+/* Nav pill for Match Play */
+.ep-pill {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #F5F0E8;
+  background: #A8500F;
+  padding: 6px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+/* Match play callout under the hero */
+.ep-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+  padding: 16px 22px;
+  background: #004C54;
+  color: #F5F0E8;
+  border-radius: 12px;
+  text-decoration: none;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ep-banner-cta { font-family: 'Outfit', sans-serif; font-weight: 700; color: #D4691C; }
+
+/* Join steps */
+.ep-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .ep-steps { grid-template-columns: 1fr; }
+}

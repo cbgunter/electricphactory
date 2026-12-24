@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { specialEvents, allEvents, isPast, isSeasonOver, SEASON, NEXT_SCHEDULE_NOTE } from "./events.js";
 
 // useEffect never runs during renderToString, so leaflet (browser-only) never loads server-side
 function RegionMap() {
@@ -10,33 +11,17 @@ function RegionMap() {
 }
 
 const API = "https://iaatvn44bj.execute-api.us-east-1.amazonaws.com";
+const UNKNOWN_GOLF = "https://league.unknowngolf.com/index.jsp";
 
 const C = {
   cream: "#F5F0E8", green: "#004C54", orange: "#D4691C",
   sand: "#EDE6DA", silver: "#5C5955", deep: "#002B30",
+  // AA-contrast shade of Phactory Orange: filled buttons + small orange text on cream/sand.
+  // Plain orange is only ~3.2:1 on cream, which fails for small text.
+  orangeDk: "#A8500F",
 };
 
-const teamEvents = [
-  { date: "MAR 22", name: "Opening Event at Town & Country", format: "Two-Man Scramble", hang: "March Madness at Farmers & Bankers Brewing", tag: "Team" },
-  { date: "APR 12", name: "Magnolias & Makefield Madness", format: "Two-Man Alternate Shot", hang: "Masters Watch Party at Makefield Public House", tag: "Team" },
-  { date: "MAY 30", name: "Rumble at the Rock (Manor)", format: "Two-Man Best Ball", hang: "TBD", tag: "Team" },
-  { date: "JUN 13", name: "The Gamble at Jeffersonville", format: "Two-Man 20 Ball", hang: "Burgess Restaurant", tag: "Team" },
-];
-
-const indivEvents = [
-  { date: "APR 25", name: "The Battle at Broad Run", format: "Individual Quota", hang: "TBD", tag: "Individual" },
-  { date: "MAY 3", name: "The Tussle at Glen Mills", format: "Individual Quota", hang: "TBD", tag: "Individual" },
-  { date: "MAY 16", name: "PGA Pick 'Em at Paxon Hollow", format: "Pick-a-Pro + PGA Championship", hang: "Watch Party at Anthony's", tag: "Individual" },
-  { date: "JUN 28", name: "The EP Open at Wyncote", format: "Pick-a-Pro + U.S. Open", hang: "Watch Party at The Terrace", tag: "Individual" },
-];
-
-const specialEvents = [
-  { date: "JUL", name: "The Steeplechase", sub: "Annual Roost Major at Jeffersonville — NIT qualifier, Regional Team selection, open to public" },
-  { date: "AUG 1–2", name: "Northeast Regionals", sub: "Bethpage Yellow & Green vs. RACDG NYC, Charm City, Boston Tee Party" },
-  { date: "OCT 2", name: "Roost Club Championship", sub: "Sweetens Cove, Tennessee — Regional winners compete for eternal glory" },
-  { date: "FALL", name: "EP Ryder Cup", sub: "Foursomes, four-ball, and singles over a full weekend" },
-];
-
+const NAV_LINKS = [["Schedule", "schedule"], ["About", "about"], ["Join", "join"], ["FAQ", "faq"], ["Contact", "contact"]];
 
 const Container = ({ children }) => (
   <div style={{ maxWidth: "1100px", margin: "0 auto", width: "100%" }}>
@@ -50,11 +35,11 @@ const Section = ({ children, bg, id }) => (
   </div>
 );
 
-const SectionLabel = ({ children }) => (
+const SectionLabel = ({ children, light }) => (
   <div style={{
     fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600,
     letterSpacing: "0.14em", textTransform: "uppercase",
-    color: C.orange, marginBottom: "10px",
+    color: light ? C.orange : C.orangeDk, marginBottom: "10px",
   }}>{children}</div>
 );
 
@@ -69,21 +54,22 @@ const H2 = ({ children, light }) => (
 const Body = ({ children, light }) => (
   <p style={{
     fontFamily: "'DM Sans'", fontSize: "16px", lineHeight: 1.75,
-    color: light ? `${C.cream}90` : C.silver,
+    color: light ? `${C.cream}cc` : C.silver,
     margin: "0 0 16px",
   }}>{children}</p>
 );
 
-const EventCard = ({ event }) => (
+const EventCard = ({ event, past, isNext }) => (
   <div style={{
     background: C.sand, borderRadius: "10px", padding: "16px",
     display: "flex", gap: "14px", alignItems: "flex-start",
-    borderLeft: `3px solid ${event.tag === "Individual" ? C.green : C.orange}50`,
+    borderLeft: `3px solid ${event.tag === "Individual" ? C.green : C.orange}${past ? "30" : "80"}`,
     marginBottom: "8px",
+    ...(isNext ? { outline: `2px solid ${C.orange}`, outlineOffset: "-2px", background: C.cream } : {}),
   }}>
     <div style={{
       background: C.green, borderRadius: "6px", padding: "8px 10px",
-      textAlign: "center", flexShrink: 0, minWidth: "50px",
+      textAlign: "center", flexShrink: 0, minWidth: "50px", opacity: past ? 0.55 : 1,
     }}>
       <div style={{ fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600, color: C.orange, letterSpacing: "0.06em" }}>
         {event.date.split(" ")[0]}
@@ -93,29 +79,88 @@ const EventCard = ({ event }) => (
       </div>
     </div>
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ fontFamily: "'Outfit'", fontSize: "15px", fontWeight: 700, color: C.green, marginBottom: "3px" }}>
+      <div style={{ fontFamily: "'Outfit'", fontSize: "16px", fontWeight: 700, color: C.green, marginBottom: "3px" }}>
         {event.name}
       </div>
-      <div style={{ fontFamily: "'DM Sans'", fontSize: "13px", color: C.silver, marginBottom: "6px" }}>
+      <div style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.silver, marginBottom: "6px" }}>
         {event.format}
       </div>
       <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+        {isNext && (
+          <span style={{
+            fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700, background: C.orangeDk, color: C.cream,
+            padding: "3px 8px", borderRadius: "4px", textTransform: "uppercase", letterSpacing: "0.04em",
+          }}>Next up</span>
+        )}
         <span style={{
           fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600,
           background: event.tag === "Individual" ? `${C.green}15` : `${C.orange}18`,
-          color: event.tag === "Individual" ? C.green : C.orange,
+          color: event.tag === "Individual" ? C.green : C.orangeDk,
           padding: "3px 8px", borderRadius: "4px", textTransform: "uppercase", letterSpacing: "0.04em",
           whiteSpace: "nowrap",
         }}>{event.tag}</span>
-        {event.hang !== "TBD" && (
-          <span style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: C.silver }}>
+        {event.hang !== "TBD" ? (
+          <span style={{ fontFamily: "'DM Sans'", fontSize: "13px", color: C.silver }}>
             🍺 {event.hang}
+          </span>
+        ) : !past && (
+          <span style={{ fontFamily: "'DM Sans'", fontSize: "13px", color: C.silver }}>
+            🍺 Hang TBD
           </span>
         )}
       </div>
     </div>
   </div>
 );
+
+const Field = ({ id, label, children }) => (
+  <div style={{ marginBottom: "16px" }}>
+    <label htmlFor={id} style={{ fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 600, color: C.green, display: "block", marginBottom: "6px" }}>
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
+const inputStyle = {
+  width: "100%", padding: "12px 16px", boxSizing: "border-box",
+  fontFamily: "'DM Sans'", fontSize: "16px", color: C.green,
+  background: C.sand, border: `1.5px solid ${C.green}40`,
+  borderRadius: "8px",
+};
+
+const JOIN_STEPS = [
+  { n: "1", t: "Find us on Unknown Golf", d: "That's where we post events and take registrations." },
+  { n: "2", t: "Sign up for an event", d: "$5 entry, and registration opens a month ahead. No dues, no season-long commitment." },
+  { n: "3", t: "Show up", d: "Play your round, then stay for the hang. That's where the group happens." },
+];
+
+const FAQS = [
+  {
+    q: "How do I join a golf league in Philadelphia?",
+    a: "Find the Electric Phactory on Unknown Golf and sign up for any event. There are no dues, just $5 entry per event. Questions first? Use the contact form and we'll point you in the right direction.",
+  },
+  {
+    q: "What areas of Philadelphia does the Electric Phactory cover?",
+    a: "We draw members from across Greater Philadelphia, Delaware, and South Jersey. Our courses run from Wyncote and Paxon Hollow in the western suburbs to Makefield in Bucks County and Town & Country in Delaware. If you can make the drive, you're in range.",
+  },
+  {
+    q: "Do I need to be a good golfer to join?",
+    a: "No. We use net scoring with GHIN handicaps, so all skill levels compete on a level playing field. Over 60% of our members joined specifically to meet new golfers — not to win.",
+  },
+  {
+    q: "How much does it cost to join a Philadelphia golf group?",
+    a: "There are no annual dues or membership fees. Entry is $5 per event through Unknown Golf, and 50% of every entry fee is donated to Philabundance.",
+  },
+  {
+    q: "What kind of golf events and tournaments does the Electric Phactory run?",
+    a: "We run 8 scored events per season across the best public and semi-private courses in the greater Philly area — team scrambles, alternate shot, best ball, and individual quota formats. Every event includes a post-round hang: watch parties, brewery visits, or dinner at the course.",
+  },
+  {
+    q: "What's a Roost?",
+    a: "A Roost is a local golf group that belongs to a national network of groups like ours. Roosts run their own events all year, and the best players from each one compete against other Roosts at regional and national tournaments. The EP is a Roost.",
+  },
+];
 
 export default function App() {
   const [eventsTab, setEventsTab] = useState("all");
@@ -124,21 +169,17 @@ export default function App() {
   const [contactStatus, setContactStatus] = useState("idle"); // idle | sending | sent | error
   const contactMountedAt = useRef(Date.now());
 
-  const allEvents = [...teamEvents, ...indivEvents].sort((a, b) => {
-    const months = { MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8 };
-    const mA = months[a.date.split(" ")[0]];
-    const mB = months[b.date.split(" ")[0]];
-    if (mA !== mB) return mA - mB;
-    return parseInt(a.date.split(" ")[1]) - parseInt(b.date.split(" ")[1]);
-  });
-
-  const filteredEvents = eventsTab === "all" ? allEvents
-    : eventsTab === "team" ? teamEvents : indivEvents;
+  const now = new Date();
+  const seasonOver = isSeasonOver(now);
+  const visible = allEvents.filter(e => eventsTab === "all" || e.tag.toLowerCase().startsWith(eventsTab));
+  const upcoming = visible.filter(e => !isPast(e.date, now));
+  const past = visible.filter(e => isPast(e.date, now));
+  const nextUp = upcoming[0];
 
   return (
     <div style={{ fontFamily: "'Outfit', sans-serif", background: C.cream, color: C.green }}>
       {/* NAV */}
-      <nav style={{
+      <nav aria-label="Main" style={{
         borderBottom: `1px solid ${C.sand}`,
         position: "sticky", top: 0, background: `${C.cream}ee`, zIndex: 100,
         backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
@@ -155,39 +196,37 @@ export default function App() {
             </span>
           </div>
           <div className="ep-nav-links">
-            {[["Schedule", "schedule"], ["About", "about"], ["Join", "join"], ["Contact", "contact"]].map(([n, id]) => (
+            {NAV_LINKS.map(([n, id]) => (
               <a key={n} href={`#${id}`} style={{
                 fontFamily: "'DM Sans'", fontSize: "14px", color: C.silver,
                 textDecoration: "none", fontWeight: 500,
               }}>{n}</a>
             ))}
-            <Link to="/matchplay" style={{
-              fontFamily: "'DM Sans'", fontSize: "14px", color: C.orange,
-              textDecoration: "none", fontWeight: 600,
-            }}>Match Play</Link>
+            <Link to="/matchplay" className="ep-pill">Match Play</Link>
           </div>
-          <button className="ep-hamburger" onClick={() => setMenuOpen(m => !m)} aria-label="Toggle menu">
+          <button className="ep-hamburger" onClick={() => setMenuOpen(m => !m)}
+            aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="ep-mobile-menu">
             <span className="ep-hamburger-line" style={{ background: C.green }} />
             <span className="ep-hamburger-line" style={{ background: C.green }} />
             <span className="ep-hamburger-line" style={{ background: C.green }} />
           </button>
         </div>
         {menuOpen && (
-          <div style={{
+          <div id="ep-mobile-menu" style={{
             borderTop: `1px solid ${C.sand}`, padding: "16px 32px",
             display: "flex", flexDirection: "column", gap: "18px",
-            background: `${C.cream}f8`,
+            background: C.cream,
           }}>
-            {[["Schedule", "#schedule"], ["About", "#about"], ["Join", "#join"], ["Contact", "#contact"]].map(([label, href]) => (
-              <a key={label} href={href} onClick={() => setMenuOpen(false)} style={{
+            {NAV_LINKS.map(([label, id]) => (
+              <a key={label} href={`#${id}`} onClick={() => setMenuOpen(false)} style={{
                 fontFamily: "'DM Sans'", fontSize: "16px", color: C.silver,
                 textDecoration: "none", fontWeight: 500,
               }}>{label}</a>
             ))}
             <Link to="/matchplay" onClick={() => setMenuOpen(false)} style={{
-              fontFamily: "'DM Sans'", fontSize: "16px", color: C.orange,
-              textDecoration: "none", fontWeight: 600,
-            }}>Match Play</Link>
+              fontFamily: "'DM Sans'", fontSize: "16px", color: C.orangeDk,
+              textDecoration: "none", fontWeight: 700,
+            }}>Match Play →</Link>
           </div>
         )}
       </nav>
@@ -201,7 +240,7 @@ export default function App() {
             <div style={{
               display: "inline-block", fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600,
               letterSpacing: "0.12em", textTransform: "uppercase",
-              color: C.orange, background: `${C.orange}12`,
+              color: C.orangeDk, background: `${C.orange}12`,
               padding: "6px 12px", borderRadius: "4px", marginBottom: "20px",
             }}>
               Philadelphia Golf Group · Est. 2021
@@ -221,22 +260,14 @@ export default function App() {
               335+ golfers across Philadelphia, Delaware, and South Jersey. Rounds, post-round hangs, and a group that makes Saturday tee times worth protecting.
             </p>
             <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-              <a href="#schedule" style={{ textDecoration: "none" }}>
-                <button style={{
-                  fontFamily: "'Outfit'", fontWeight: 700, fontSize: "14px",
-                  background: C.orange, color: "#fff",
-                  border: "none", borderRadius: "8px", padding: "14px 28px", cursor: "pointer",
-                }}>2026 Schedule</button>
-              </a>
-              <a href="#join" style={{ textDecoration: "none" }}>
-                <button style={{
-                  fontFamily: "'Outfit'", fontWeight: 600, fontSize: "14px",
-                  background: "none", color: C.green,
-                  border: `1.5px solid ${C.green}30`, borderRadius: "8px",
-                  padding: "14px 28px", cursor: "pointer",
-                }}>Join the EP</button>
+              <a href="#join" className="ep-btn ep-btn-primary">Join the EP</a>
+              <a href="#schedule" className="ep-btn ep-btn-secondary">
+                {seasonOver ? "2027 schedule: January" : `${SEASON} Schedule`}
               </a>
             </div>
+            <p style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.silver, margin: "16px 0 0" }}>
+              No dues · $5 per event · All skill levels welcome
+            </p>
           </div>
 
           {/* Right: logo + stats */}
@@ -252,7 +283,7 @@ export default function App() {
                 { num: "335", label: "Members" },
                 { num: "5th", label: "Season" },
                 { num: "93%", label: "10+ Rounds/yr" },
-                { num: "1st", label: "RCC Champs" },
+                { num: "2022", label: "Roost Club Champs" },
               ].map((s, i) => (
                 <div key={i} style={{
                   flex: 1, padding: "16px 8px", textAlign: "center",
@@ -264,7 +295,7 @@ export default function App() {
                   }}>{s.num}</div>
                   <div style={{
                     fontFamily: "'DM Sans'", fontSize: "12px",
-                    color: `${C.cream}70`, marginTop: "3px",
+                    color: `${C.cream}b0`, marginTop: "3px",
                     textTransform: "uppercase", letterSpacing: "0.06em",
                   }}>{s.label}</div>
                 </div>
@@ -272,10 +303,87 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {/* Match play is live for members: surface it */}
+        <Link to="/matchplay" className="ep-banner">
+          <span>
+            <strong>Match Play is underway.</strong> North vs. South, August 2026 – July 2027.
+          </span>
+          <span className="ep-banner-cta">View standings →</span>
+        </Link>
+      </Section>
+
+      {/* EVENTS */}
+      <Section bg={C.sand} id="schedule">
+        <SectionLabel>{seasonOver ? `${SEASON} Season` : `${SEASON} Schedule`}</SectionLabel>
+        <H2>{seasonOver ? `The ${SEASON} season is in the books.` : "8 events. Every one has a hang."}</H2>
+        <Body>
+          {seasonOver
+            ? "Eight scored events, plus the Roost Majors, Regionals, and the Ryder Cup. Here's what we played. Come out next season and see how it goes."
+            : "We trimmed from 12 to 8 events to keep energy high all season. Every event has a defined post-round plan — watch parties, brewery visits, or dinner at the course."}
+        </Body>
+
+        {upcoming.length === 0 && (
+          <div style={{
+            background: C.green, borderRadius: "12px", padding: "24px 28px", marginBottom: "28px",
+          }}>
+            <div style={{ fontFamily: "'Outfit'", fontSize: "20px", fontWeight: 800, color: C.cream, marginBottom: "6px" }}>
+              {NEXT_SCHEDULE_NOTE}
+            </div>
+            <p style={{ fontFamily: "'DM Sans'", fontSize: "16px", lineHeight: 1.7, color: `${C.cream}cc`, margin: "0 0 18px" }}>
+              Follow along on Unknown Golf, or send us a note and we'll point you to the details when they're posted.
+            </p>
+            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+              <a href={UNKNOWN_GOLF} target="_blank" rel="noopener noreferrer" className="ep-btn ep-btn-primary">Find Us on Unknown Golf</a>
+              <a href="#contact" className="ep-btn ep-btn-light">Send a note</a>
+            </div>
+          </div>
+        )}
+
+        <div role="tablist" aria-label="Filter events" style={{ display: "flex", marginBottom: "20px", borderBottom: `1px solid ${C.cream}` }}>
+          {[
+            { id: "all", label: "All Events" },
+            { id: "team", label: "Team" },
+            { id: "indiv", label: "Individual" },
+          ].map((t) => (
+            <button key={t.id} role="tab" aria-selected={eventsTab === t.id} onClick={() => setEventsTab(t.id)} style={{
+              fontFamily: "'Outfit'", fontSize: "14px",
+              fontWeight: eventsTab === t.id ? 700 : 500,
+              color: eventsTab === t.id ? C.orangeDk : C.silver,
+              background: "none", border: "none",
+              borderBottom: eventsTab === t.id ? `2px solid ${C.orangeDk}` : "2px solid transparent",
+              padding: "10px 16px", cursor: "pointer",
+            }}>{t.label}</button>
+          ))}
+        </div>
+
+        {upcoming.map((e) => <EventCard key={e.name} event={e} isNext={e === nextUp} />)}
+
+        {past.length > 0 && (
+          <>
+            <div style={{
+              fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 600, letterSpacing: "0.12em",
+              textTransform: "uppercase", color: C.silver, margin: upcoming.length ? "24px 0 10px" : "0 0 10px",
+            }}>
+              Completed · {SEASON}
+            </div>
+            {past.map((e) => <EventCard key={e.name} event={e} past />)}
+          </>
+        )}
+
+        <div style={{
+          marginTop: "20px", padding: "16px 18px",
+          background: `${C.green}08`, borderRadius: "10px",
+          borderLeft: `3px solid ${C.green}30`,
+        }}>
+          <p style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.green, margin: 0, lineHeight: 1.6 }}>
+            <strong>$5 entry per event</strong> via Unknown Golf. Registration opens one month prior. 50% donated to Philabundance, 50% to event winners. Can't make the date? Play the same format within the calendar month with a fellow member for make-up points (90% handicap).
+          </p>
+        </div>
       </Section>
 
       {/* ABOUT */}
-      <Section bg={C.sand} id="about">
+      <Section bg={C.cream} id="about">
         <div className="ep-about-grid">
           {/* Left: text */}
           <div>
@@ -296,9 +404,9 @@ export default function App() {
               { icon: "🤝", title: "All Skill Levels", desc: "Net scoring levels the playing field. 60% join to meet new golfers. No gatekeeping." },
               { icon: "📍", title: "Rooted in Philly", desc: "Members from across Philadelphia, Delaware, and South Jersey. If you can make the drive, you're in range." },
             ].map((item, i) => (
-              <div key={i} style={{ background: C.cream, borderRadius: "12px", padding: "18px" }}>
-                <div style={{ fontSize: "22px", marginBottom: "8px" }}>{item.icon}</div>
-                <div style={{ fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 700, color: C.green, marginBottom: "5px" }}>
+              <div key={i} style={{ background: C.sand, borderRadius: "12px", padding: "18px" }}>
+                <div aria-hidden="true" style={{ fontSize: "22px", marginBottom: "8px" }}>{item.icon}</div>
+                <div style={{ fontFamily: "'Outfit'", fontSize: "15px", fontWeight: 700, color: C.green, marginBottom: "5px" }}>
                   {item.title}
                 </div>
                 <div style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.silver, lineHeight: 1.6 }}>
@@ -310,65 +418,37 @@ export default function App() {
         </div>
       </Section>
 
-      {/* REGION MAP */}
-      <Section>
-        <SectionLabel>Our Region</SectionLabel>
-        <H2>Philadelphia Golf League covering Greater Philly, Delaware & South Jersey.</H2>
+      {/* JOIN */}
+      <Section bg={C.sand} id="join">
+        <SectionLabel>Get Involved</SectionLabel>
+        <H2>Join the Electric Phactory.</H2>
         <Body>
-          The Electric Phactory is based in the Greater Philadelphia area and draws members from across Delaware and southern New Jersey. Whether you're in Philadelphia, Wilmington, or South Jersey, if you can make the drive and stay for a beer, you're in range for our golf tournaments and events.
+          No dues. $5 per event entry. That's it. Here's how it works:
         </Body>
-        <div style={{ borderRadius: "12px", overflow: "hidden", boxShadow: `0 2px 12px ${C.green}18` }}>
-          <RegionMap />
-        </div>
-        <p style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: C.silver, marginTop: "10px", textAlign: "center", opacity: 0.7 }}>
-          Green markers show where our crew is
-        </p>
-      </Section>
-
-      {/* EVENTS */}
-      <Section bg={C.sand} id="schedule">
-        <SectionLabel>2026 Schedule</SectionLabel>
-        <H2>8 events. Every one has a hang.</H2>
-        <Body>
-          We trimmed from 12 to 8 events to keep energy high all season. Every event has a defined post-round plan — watch parties, brewery visits, or dinner at the course.
-        </Body>
-
-        <div style={{ display: "flex", marginBottom: "20px", borderBottom: `1px solid ${C.cream}` }}>
-          {[
-            { id: "all", label: "All Events" },
-            { id: "team", label: "Team" },
-            { id: "indiv", label: "Individual" },
-          ].map((t) => (
-            <button key={t.id} onClick={() => setEventsTab(t.id)} style={{
-              fontFamily: "'Outfit'", fontSize: "13px",
-              fontWeight: eventsTab === t.id ? 600 : 400,
-              color: eventsTab === t.id ? C.orange : C.silver,
-              background: "none", border: "none",
-              borderBottom: eventsTab === t.id ? `2px solid ${C.orange}` : "2px solid transparent",
-              padding: "10px 16px", cursor: "pointer",
-            }}>{t.label}</button>
+        <ol className="ep-steps">
+          {JOIN_STEPS.map((s) => (
+            <li key={s.n} style={{ background: C.cream, borderRadius: "12px", padding: "18px 20px" }}>
+              <div aria-hidden="true" style={{
+                fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 800, color: C.cream, background: C.green,
+                width: "28px", height: "28px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "10px",
+              }}>{s.n}</div>
+              <div style={{ fontFamily: "'Outfit'", fontSize: "16px", fontWeight: 700, color: C.green, marginBottom: "4px" }}>{s.t}</div>
+              <div style={{ fontFamily: "'DM Sans'", fontSize: "14px", lineHeight: 1.6, color: C.silver }}>{s.d}</div>
+            </li>
           ))}
-        </div>
-
-        {filteredEvents.map((e, i) => <EventCard key={i} event={e} />)}
-
-        <div style={{
-          marginTop: "20px", padding: "16px 18px",
-          background: `${C.green}08`, borderRadius: "10px",
-          borderLeft: `3px solid ${C.green}30`,
-        }}>
-          <p style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.green, margin: 0, lineHeight: 1.6 }}>
-            <strong>$5 entry per event</strong> via Unknown Golf. Registration opens one month prior. 50% donated to Philabundance, 50% to event winners. Can't make the date? Play the same format within the calendar month with a fellow member for make-up points (90% handicap).
-          </p>
+        </ol>
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginTop: "24px" }}>
+          <a href={UNKNOWN_GOLF} target="_blank" rel="noopener noreferrer" className="ep-btn ep-btn-primary">Find Us on Unknown Golf</a>
+          <a href="#contact" className="ep-btn ep-btn-secondary">Ask a Question</a>
         </div>
       </Section>
 
-      {/* THE COMPETITIVE SIDE / NLU */}
+      {/* THE COMPETITIVE SIDE / ROOST */}
       <Section bg={C.green}>
-        <SectionLabel>The Competitive Side</SectionLabel>
-        <H2 light>A No Laying Up Roost since 2021.</H2>
+        <SectionLabel light>The Competitive Side</SectionLabel>
+        <H2 light>A Roost since 2021.</H2>
         <Body light>
-          The EP is part of the No Laying Up Roost network — a national community of golf groups. We won the inaugural Roost Club Championship in 2022 and are three-time Northeast Regional winners. Our season-long points race, match play bracket, and marquee events give members something to chase all year.
+          A Roost is a local golf group that belongs to a national network of groups like ours. Each Roost runs its own events all year, and the best players from each compete against other Roosts at regional and national tournaments. We won the inaugural Roost Club Championship in 2022 and are three-time Northeast Regional winners. Our season-long points race, match play bracket, and marquee events give members something to chase all year.
         </Body>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "8px", marginBottom: "24px" }}>
@@ -378,34 +458,39 @@ export default function App() {
             { path: "Top performers at The Steeplechase", reward: "Final 2 Regional Team spots" },
             { path: "Regional Team wins", reward: "Roost Club Championship at Sweetens Cove" },
           ].map((p, i) => (
-            <div key={i} className="ep-path-row" style={{ background: `${C.cream}08` }}>
-              <span style={{ fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 600, color: C.cream }}>
+            <div key={i} className="ep-path-row" style={{ background: `${C.cream}10` }}>
+              <span style={{ fontFamily: "'Outfit'", fontSize: "15px", fontWeight: 600, color: C.cream }}>
                 {p.path}
               </span>
-              <span style={{ fontFamily: "'DM Sans'", fontSize: "13px", color: C.orange }}>
-                → {p.reward}
+              <span style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.cream }}>
+                <span style={{ color: C.orange }}>→</span> {p.reward}
               </span>
             </div>
           ))}
         </div>
 
+        {seasonOver && (
+          <p style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: `${C.cream}cc`, margin: "0 0 12px" }}>
+            Marquee events from {SEASON}. 2027 dates will be posted with the schedule.
+          </p>
+        )}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           {specialEvents.map((e, i) => (
             <div key={i} style={{
-              background: `${C.cream}08`, borderRadius: "12px", padding: "18px 20px",
+              background: `${C.cream}10`, borderRadius: "12px", padding: "18px 20px",
               display: "flex", gap: "16px", alignItems: "flex-start",
-              borderLeft: i === 0 ? `3px solid ${C.orange}` : `3px solid ${C.cream}20`,
+              borderLeft: i === 0 ? `3px solid ${C.orange}` : `3px solid ${C.cream}30`,
             }}>
               <div style={{
                 fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 700,
-                color: i === 0 ? C.orange : `${C.cream}60`,
+                color: i === 0 ? C.orange : `${C.cream}b0`,
                 minWidth: "64px", paddingTop: "2px", flexShrink: 0,
               }}>{e.date}</div>
               <div>
-                <div style={{ fontFamily: "'Outfit'", fontSize: "15px", fontWeight: 700, color: C.cream, marginBottom: "4px" }}>
+                <div style={{ fontFamily: "'Outfit'", fontSize: "16px", fontWeight: 700, color: C.cream, marginBottom: "4px" }}>
                   {e.name}
                 </div>
-                <div style={{ fontFamily: "'DM Sans'", fontSize: "13px", color: `${C.cream}70`, lineHeight: 1.6 }}>
+                <div style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: `${C.cream}cc`, lineHeight: 1.6 }}>
                   {e.sub}
                 </div>
               </div>
@@ -415,48 +500,39 @@ export default function App() {
 
         <div style={{ marginTop: "20px" }}>
           <Link to="/matchplay" style={{
-            fontFamily: "'Outfit'", fontWeight: 600, fontSize: "14px",
+            fontFamily: "'Outfit'", fontWeight: 600, fontSize: "15px",
             color: C.orange, textDecoration: "none",
           }}>View Match Play bracket →</Link>
         </div>
       </Section>
 
-      {/* JOIN */}
-      <Section bg={C.sand} id="join">
-        <SectionLabel>Get Involved</SectionLabel>
-        <H2>Join the Electric Phactory.</H2>
+      {/* REGION MAP */}
+      <Section bg={C.sand}>
+        <SectionLabel>Our Region</SectionLabel>
+        <H2>Philadelphia, Delaware &amp; South Jersey.</H2>
         <Body>
-          Find us on the NLU Refuge Philly/DE Roll Call thread, join us on Unknown Golf, and show up to an event. No dues. $5 per event entry. That's it.
+          If you can make the drive and stay for a beer, you're in range.
         </Body>
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <a href="https://refuge.nolayingup.com/t/philadelphia/6998/1192" target="_blank" rel="noopener noreferrer" style={{
-            fontFamily: "'Outfit'", fontWeight: 700, fontSize: "14px",
-            background: C.orange, color: "#fff",
-            border: "none", borderRadius: "8px", padding: "14px 28px", cursor: "pointer",
-            textDecoration: "none", display: "inline-block",
-          }}>Join the Refuge Roll Call</a>
-          <a href="https://league.unknowngolf.com/index.jsp" target="_blank" rel="noopener noreferrer" style={{
-            fontFamily: "'Outfit'", fontWeight: 600, fontSize: "14px",
-            background: "none", color: C.green,
-            border: `1.5px solid ${C.green}30`, borderRadius: "8px",
-            padding: "14px 28px", cursor: "pointer",
-            textDecoration: "none", display: "inline-block",
-          }}>Find Us on Unknown Golf</a>
+        <div role="group" aria-label="Map of the Greater Philadelphia, Delaware, and South Jersey area where EP members live" style={{ borderRadius: "12px", overflow: "hidden", boxShadow: `0 2px 12px ${C.green}18` }}>
+          <RegionMap />
         </div>
+        <p style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: C.silver, marginTop: "10px", textAlign: "center" }}>
+          Green markers show where our crew is
+        </p>
       </Section>
 
       {/* CONTACT */}
       <Section bg={C.cream} id="contact">
         <SectionLabel>Get in Touch</SectionLabel>
         <H2>Drop us a line.</H2>
-        <Body>Questions about joining, events, or anything else? We'd love to hear from you.</Body>
+        <Body>Questions about joining, events, or anything else? We read every message and reply by email.</Body>
         {contactStatus === "sent" ? (
-          <div style={{
+          <div role="status" style={{
             background: `${C.green}12`, border: `1.5px solid ${C.green}25`,
             borderRadius: "12px", padding: "24px 28px",
             fontFamily: "'DM Sans'", fontSize: "16px", lineHeight: 1.75, color: C.green,
           }}>
-            Thanks — we'll be in touch.
+            Thanks — we got your message and will reply by email.
           </div>
         ) : (
           <form
@@ -496,51 +572,37 @@ export default function App() {
               />
             </div>
 
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.green, display: "block", marginBottom: "6px" }}>
-                Name
-              </label>
+            <Field id="contact-name" label="Name">
               <input
+                id="contact-name"
                 type="text"
                 required
                 maxLength={100}
+                autoComplete="name"
                 value={contactForm.name}
                 onChange={(e) => setContactForm(f => ({ ...f, name: e.target.value }))}
                 placeholder="Your name"
-                style={{
-                  width: "100%", padding: "12px 16px", boxSizing: "border-box",
-                  fontFamily: "'DM Sans'", fontSize: "15px", color: C.green,
-                  background: C.sand, border: `1.5px solid ${C.green}20`,
-                  borderRadius: "8px", outline: "none",
-                }}
+                style={inputStyle}
               />
-            </div>
+            </Field>
 
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.green, display: "block", marginBottom: "6px" }}>
-                Email
-              </label>
+            <Field id="contact-email" label="Email">
               <input
+                id="contact-email"
                 type="email"
                 required
                 maxLength={200}
+                autoComplete="email"
                 value={contactForm.email}
                 onChange={(e) => setContactForm(f => ({ ...f, email: e.target.value }))}
                 placeholder="you@example.com"
-                style={{
-                  width: "100%", padding: "12px 16px", boxSizing: "border-box",
-                  fontFamily: "'DM Sans'", fontSize: "15px", color: C.green,
-                  background: C.sand, border: `1.5px solid ${C.green}20`,
-                  borderRadius: "8px", outline: "none",
-                }}
+                style={inputStyle}
               />
-            </div>
+            </Field>
 
-            <div style={{ marginBottom: "24px" }}>
-              <label style={{ fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600, color: C.green, display: "block", marginBottom: "6px" }}>
-                Message
-              </label>
+            <Field id="contact-message" label="Message">
               <textarea
+                id="contact-message"
                 required
                 minLength={10}
                 maxLength={5000}
@@ -548,31 +610,20 @@ export default function App() {
                 value={contactForm.message}
                 onChange={(e) => setContactForm(f => ({ ...f, message: e.target.value }))}
                 placeholder="What's on your mind?"
-                style={{
-                  width: "100%", padding: "12px 16px", boxSizing: "border-box",
-                  fontFamily: "'DM Sans'", fontSize: "15px", color: C.green, lineHeight: 1.6,
-                  background: C.sand, border: `1.5px solid ${C.green}20`,
-                  borderRadius: "8px", outline: "none", resize: "vertical",
-                }}
+                style={{ ...inputStyle, lineHeight: 1.6, resize: "vertical" }}
               />
-            </div>
+            </Field>
 
             {contactStatus === "error" && (
-              <p style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.orange, margin: "0 0 16px" }}>
-                Something went wrong — please try again.
+              <p role="alert" style={{ fontFamily: "'DM Sans'", fontSize: "14px", color: C.orangeDk, fontWeight: 600, margin: "0 0 16px" }}>
+                Something went wrong — your message is still here, so please try again.
               </p>
             )}
 
             <button
               type="submit"
               disabled={contactStatus === "sending"}
-              style={{
-                fontFamily: "'Outfit'", fontWeight: 700, fontSize: "14px",
-                background: C.orange, color: "#fff",
-                border: "none", borderRadius: "8px", padding: "14px 28px",
-                cursor: contactStatus === "sending" ? "not-allowed" : "pointer",
-                opacity: contactStatus === "sending" ? 0.6 : 1,
-              }}
+              className="ep-btn ep-btn-primary"
             >
               {contactStatus === "sending" ? "Sending…" : "Send Message"}
             </button>
@@ -585,36 +636,15 @@ export default function App() {
         <SectionLabel>Common Questions</SectionLabel>
         <H2>Frequently asked about the EP.</H2>
         <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
-          {[
-            {
-              q: "How do I join a golf league in Philadelphia?",
-              a: "Join the Electric Phactory by posting on the NLU Refuge Philly/DE Roll Call thread or finding us on Unknown Golf. Show up to any event — there are no dues, just $5 entry per event.",
-            },
-            {
-              q: "What areas of Philadelphia does the Electric Phactory cover?",
-              a: "We draw members from across Greater Philadelphia, Delaware, and South Jersey. Our courses run from Wyncote and Paxon Hollow in the western suburbs to Makefield in Bucks County and Town & Country in Delaware. If you can make the drive, you're in range.",
-            },
-            {
-              q: "Do I need to be a good golfer to join?",
-              a: "No. We use net scoring with GHIN handicaps, so all skill levels compete on a level playing field. Over 60% of our members joined specifically to meet new golfers — not to win.",
-            },
-            {
-              q: "How much does it cost to join a Philadelphia golf group?",
-              a: "There are no annual dues or membership fees. Entry is $5 per event through Unknown Golf, and 50% of every entry fee is donated to Philabundance.",
-            },
-            {
-              q: "What kind of golf events and tournaments does the Electric Phactory run?",
-              a: "We run 8 scored events per season across the best public and semi-private courses in the greater Philly area — team scrambles, alternate shot, best ball, and individual quota formats. Every event includes a post-round hang: watch parties, brewery visits, or dinner at the course.",
-            },
-          ].map((item, i, arr) => (
+          {FAQS.map((item, i, arr) => (
             <div key={i} style={{
               borderBottom: i < arr.length - 1 ? `1px solid ${C.cream}` : "none",
               padding: "20px 0",
             }}>
-              <div style={{
+              <h3 style={{
                 fontFamily: "'Outfit'", fontSize: "16px", fontWeight: 700,
-                color: C.green, marginBottom: "8px",
-              }}>{item.q}</div>
+                color: C.green, margin: "0 0 8px",
+              }}>{item.q}</h3>
               <div style={{
                 fontFamily: "'DM Sans'", fontSize: "15px", lineHeight: 1.7,
                 color: C.silver,
@@ -637,30 +667,30 @@ export default function App() {
             }}>ELECTRIC PHACTORY</div>
           </div>
           <div style={{
-            fontFamily: "'Outfit'", fontSize: "11px", fontWeight: 500,
+            fontFamily: "'Outfit'", fontSize: "12px", fontWeight: 500,
             color: C.orange, letterSpacing: "0.06em", marginBottom: "16px",
           }}>EST. 2021 · PHILADELPHIA, PA · DELAWARE · SOUTH JERSEY</div>
           <p style={{
-            fontFamily: "'DM Sans'", fontSize: "13px", lineHeight: 1.7,
-            color: `${C.cream}50`, margin: "0 0 20px", maxWidth: "400px",
+            fontFamily: "'DM Sans'", fontSize: "14px", lineHeight: 1.7,
+            color: `${C.cream}b0`, margin: "0 0 20px", maxWidth: "460px",
           }}>
-            A Philadelphia golf group built on great courses, great people, and great post-round hangs. 335+ members across Philadelphia, Delaware, and South Jersey. Part of the No Laying Up Roost network — inaugural Roost Club Champions and three-time Northeast Regional winners.
+            A Philadelphia golf group built on great courses, great people, and great post-round hangs. 335+ members across Philadelphia, Delaware, and South Jersey. A Roost — inaugural Roost Club Champions and three-time Northeast Regional winners.
           </p>
           <div style={{ display: "flex", gap: "24px", marginBottom: "20px", flexWrap: "wrap" }}>
-            {[["Schedule", "#schedule"], ["Join", "#join"], ["Contact", "#contact"]].map(([label, href]) => (
+            {[["Schedule", "#schedule"], ["Join", "#join"], ["FAQ", "#faq"], ["Contact", "#contact"]].map(([label, href]) => (
               <a key={label} href={href} style={{
-                fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600,
+                fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 600,
                 color: C.orange, textDecoration: "none",
               }}>{label}</a>
             ))}
             <Link to="/matchplay" style={{
-              fontFamily: "'Outfit'", fontSize: "13px", fontWeight: 600,
+              fontFamily: "'Outfit'", fontSize: "14px", fontWeight: 600,
               color: C.orange, textDecoration: "none",
             }}>Match Play</Link>
           </div>
-          <div style={{ borderTop: `1px solid ${C.cream}10`, paddingTop: "14px" }}>
-            <span style={{ fontFamily: "'DM Sans'", fontSize: "11px", color: `${C.cream}35` }}>
-              © 2026 Electric Phactory · 50% of entry fees donated to Philabundance
+          <div style={{ borderTop: `1px solid ${C.cream}20`, paddingTop: "14px" }}>
+            <span style={{ fontFamily: "'DM Sans'", fontSize: "12px", color: `${C.cream}90` }}>
+              © {SEASON} Electric Phactory · 50% of entry fees donated to Philabundance
             </span>
           </div>
         </div>
